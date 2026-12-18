@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<meta name="theme-color" content="#090c11">
+	<title>Dungeon Quest</title>
+	<link rel="icon" href="data:,">
+	
+	<style>
+		* { box-sizing: border-box; }
+		html, body {
+			margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none;
+			background: #090c11; color: #f5deb2; font-family: system-ui, sans-serif;
+		}
+		body {
+			height: 100dvh;
+			padding: env(safe-area-inset-top) env(safe-area-inset-right)
+			         env(safe-area-inset-bottom) env(safe-area-inset-left);
+		}
+		input, textarea { font-size: 16px; }
+		canvas {
+			display: block; width: 100%; height: 100%; outline: none;
+			touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+		}
+		#veil:not([hidden]) {
+			position: fixed; inset: 0; display: flex; overflow: auto; text-align: center;
+			background:
+				radial-gradient(ellipse at 50% 38%, #b0672329, transparent 46%),
+				radial-gradient(ellipse at 50% 110%, #1e2d3c, transparent 65%), #090c11;
+			padding: max(1.5rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right))
+			         max(1.5rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
+		}
+		main { margin: auto; width: min(100%, 32rem); }
+		svg { width: clamp(64px, 17vmin, 124px); color: #d1a160; }
+		#light { animation: flame 2.8s ease-in-out infinite alternate; }
+		@keyframes flame { to { opacity: .68; } }
+		@media (prefers-reduced-motion: reduce) { #light { animation: none; } }
+		h1 {
+			margin: .3em 0 .65em; font: normal clamp(1.8rem, 7.5vmin, 3.4rem) Georgia, serif;
+			font-variant: small-caps; letter-spacing: .05em; text-shadow: 0 3px 10px #000;
+		}
+		p { margin: .75em 0; line-height: 1.5; color: #d1c7b7; }
+		progress {
+			width: 100%; height: 8px; appearance: none; -webkit-appearance: none;
+			background: #0c0d11; border: 1px solid #85653d; border-radius: 2px;
+		}
+		progress::-webkit-progress-bar { background: transparent; }
+		progress::-webkit-progress-value { background: linear-gradient(90deg, #a26231, #ffdc92); }
+		progress::-moz-progress-bar { background: linear-gradient(90deg, #a26231, #ffdc92); }
+		#count { font: .8rem system-ui; font-variant-numeric: tabular-nums; color: #c4ae88; }
+		button {
+			min-height: 48px; padding: .6em 2em; border: 1px solid #cca461; border-radius: 4px;
+			background: #332416; font: bold 1rem system-ui; color: #ffe6b3; cursor: pointer;
+		}
+		button:hover, button:focus-visible { background: #51391d; outline: 2px solid #ffe6b3; }
+		@media (max-height: 380px) { svg { display: none; } }
+	</style>
+</head>
+<body>
+	<canvas id="canvas" tabindex="0" aria-label="Dungeon Quest"></canvas>
+	<div id="veil">
+		<main>
+			<svg viewBox="0 0 120 120" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+				<path d="M15 96h16V61Q31 33 60 14Q89 33 89 61v35h16M25 102h70M36 109h48"/>
+				<path d="M40 96V61Q40 38 60 25Q80 38 80 61v35M23 62h20M77 62h20M31 80h9M80 80h9M45 40l-7-6M75 40l7-6"/>
+				<path d="M48 96h24M51 90h18M54 84h12M60 77V65"/>
+				<g id="light" fill="#ffe1a0" stroke="none">
+					<path d="M60 66Q49 61 56 49L58 55L62 42Q73 61 60 66"/>
+					<path d="M60 3l4 11-4 11-4-11zM13 52l3 8-3 8-3-8zM107 52l3 8-3 8-3-8z"/>
+				</g>
+			</svg>
+			<h1>Dungeon Quest</h1>
+			<noscript>Enable JavaScript to play.</noscript>
+			<p id="status" role="status">Preparing the dungeon…</p>
+			<progress id="bar" aria-label="Game download"></progress>
+			<p id="count"></p>
+			<button id="retry" type="button" hidden>Try again</button>
+		</main>
+	</div>
+	<script>
+		'use strict';
+		const canvas = document.getElementById('canvas');
+		const veil = document.getElementById('veil');
+		const message = document.getElementById('status');
+		const bar = document.getElementById('bar');
+		const count = document.getElementById('count');
+		const retry = document.getElementById('retry');
+		let stopped = false;
+		let timer;
+
+		function stop(reason, error) {
+			if (stopped) return;
+			stopped = true;
+			clearTimeout(timer);
+			if (error) console.error(error);
+			veil.hidden = false;
+			bar.hidden = count.hidden = true;
+			message.textContent = reason;
+			retry.hidden = false;
+			retry.focus();
+		}
+
+		function keepAlive() {
+			clearTimeout(timer);
+			timer = setTimeout(() => stop('Loading stalled. Check your connection and try again.'), 90000);
+		}
+
+		// Resize policy None: Godot reads the backing store and scales input from the CSS rect.
+		function resize() {
+			const { width, height } = canvas.getBoundingClientRect();
+			if (!width || !height) return;
+			const scale = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2073600 / (width * height)),
+				4096 / Math.max(width, height));
+			const w = Math.round(width * scale);
+			const h = Math.round(height * scale);
+			if (canvas.width !== w) canvas.width = w;
+			if (canvas.height !== h) canvas.height = h;
+		}
+
+		function progress(loaded, total) {
+			if (stopped) return;
+			keepAlive();
+			const phase = total && loaded >= total ? 'Opening the gates…' : 'Loading the dungeon…';
+			if (message.textContent !== phase) message.textContent = phase;
+			if (total) {
+				bar.max = total;
+				bar.value = loaded;
+				count.textContent = `${Math.floor(100 * bar.position)}%  ·  ${(total / 1e6).toFixed(1)} MB`;
+			}
+		}
+
+		async function start() {
+			if (stopped) return;
+			if (location.protocol === 'file:') return stop('Open the game from an HTTPS site or localhost, not a local file.');
+			const missing = Engine.getMissingFeatures({ threads: false });
+			if (!window.WebAssembly) missing.push('WebAssembly');
+			if (missing.length) return stop(`This browser needs: ${missing.join(' · ')}`);
+			resize();
+			new ResizeObserver(resize).observe(canvas);
+			window.addEventListener('resize', resize);
+			const engine = new Engine({"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":63923144,"index.wasm":38047590},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4});
+			await engine.startGame({
+				canvas, onProgress: progress,
+				onExit: code => stop(code ? 'The game stopped unexpectedly.' : 'Thanks for playing. Reload to play again.'),
+			});
+			if (stopped) return;
+			clearTimeout(timer);
+			veil.hidden = true;
+			canvas.focus({ preventScroll: true });
+		}
+
+		function failed(error) {
+			stop('Could not load the game. Check your connection or try a current browser with WebGL 2 enabled.', error);
+		}
+		retry.onclick = () => location.reload();
+		canvas.addEventListener('contextmenu', event => event.preventDefault());
+		canvas.addEventListener('webglcontextlost', () => stop('Graphics were interrupted. Reload to resume playing.'));
+		window.addEventListener('unhandledrejection', event => failed(event.reason));
+		window.addEventListener('error', event => failed(event.error));
+		keepAlive();
+		const runtime = document.createElement('script');
+		runtime.onload = () => start().catch(failed);
+		runtime.onerror = failed;
+		runtime.src = 'index.js';
+		document.head.appendChild(runtime);
+	</script>
+</body>
+</html>
+
