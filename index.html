@@ -86,12 +86,12 @@
 		const bar = document.getElementById('bar');
 		const count = document.getElementById('count');
 		const retry = document.getElementById('retry');
-		let stopped = false;
+		let state = 'loading';
 		let timer;
 
 		function stop(reason, error) {
-			if (stopped) return;
-			stopped = true;
+			if (state === 'stopped') return;
+			state = 'stopped';
 			clearTimeout(timer);
 			if (error) console.error(error);
 			veil.hidden = false;
@@ -103,7 +103,9 @@
 
 		function keepAlive() {
 			clearTimeout(timer);
-			timer = setTimeout(() => stop('Loading stalled. Check your connection and try again.'), 90000);
+			timer = setTimeout(() => {
+				if (state === 'loading') stop('Loading stalled. Check your connection and try again.');
+			}, 90000);
 		}
 
 		// Resize policy None: Godot reads the backing store and scales input from the CSS rect.
@@ -119,7 +121,8 @@
 		}
 
 		function progress(loaded, total) {
-			if (stopped) return;
+			// Godot reports progress on animation frames, including one that can follow startGame().
+			if (state !== 'loading') return;
 			keepAlive();
 			const phase = total && loaded >= total ? 'Opening the gates…' : 'Loading the dungeon…';
 			if (message.textContent !== phase) message.textContent = phase;
@@ -131,7 +134,7 @@
 		}
 
 		async function start() {
-			if (stopped) return;
+			if (state !== 'loading') return;
 			if (location.protocol === 'file:') return stop('Open the game from an HTTPS site or localhost, not a local file.');
 			const missing = Engine.getMissingFeatures({ threads: false });
 			if (!window.WebAssembly) missing.push('WebAssembly');
@@ -144,7 +147,8 @@
 				canvas, onProgress: progress,
 				onExit: code => stop(code ? 'The game stopped unexpectedly.' : 'Thanks for playing. Reload to play again.'),
 			});
-			if (stopped) return;
+			if (state !== 'loading') return;
+			state = 'running';
 			clearTimeout(timer);
 			veil.hidden = true;
 			canvas.focus({ preventScroll: true });
