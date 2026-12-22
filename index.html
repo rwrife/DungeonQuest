@@ -142,7 +142,7 @@
 			resize();
 			new ResizeObserver(resize).observe(canvas);
 			window.addEventListener('resize', resize);
-			const engine = new Engine({"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":63923144,"index.wasm":38047590},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4});
+			const engine = new Engine({"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":63929000,"index.wasm":38047590},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4});
 			await engine.startGame({
 				canvas, onProgress: progress,
 				onExit: code => stop(code ? 'The game stopped unexpectedly.' : 'Thanks for playing. Reload to play again.'),

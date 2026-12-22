@@ -60,7 +60,7 @@ Leave the seed blank for a surprise. Choose **Replay Seed** after a run to try a
 
 ## Play and save
 
-**Browser:** [Open Dungeon Quest](https://rwrife.github.io/DungeonQuest/) in a WebGL 2 browser. No installation needed. The game is about 102 MB before compression.
+**Browser:** [Open Dungeon Quest](https://rwrife.github.io/DungeonQuest/) in a WebGL 2 browser. No installation needed. The game opens directly to the main menu, with the current version shown next to **Choose Your Path**.
 
 **Windows 10/11 x64:** [Download the v0.2.0 ZIP (693 MB)](https://github.com/rwrife/DungeonQuest/releases/download/v0.2.0/DungeonQuest-v0.2.0-windows-x64.zip), extract the entire archive and run `DungeonQuest.exe`. Keep `DungeonQuest.pck` beside it. You'll need a Vulkan-capable GPU and current drivers. This pre-release is unsigned, so SmartScreen may warn. [Release notes and SHA-256 checksum](https://github.com/rwrife/DungeonQuest/releases/tag/v0.2.0)
 
