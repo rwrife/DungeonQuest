@@ -48,6 +48,14 @@
 		progress::-webkit-progress-bar { background: transparent; }
 		progress::-webkit-progress-value { background: linear-gradient(90deg, #a26231, #ffdc92); }
 		progress::-moz-progress-bar { background: linear-gradient(90deg, #a26231, #ffdc92); }
+		progress:indeterminate {
+			background: linear-gradient(90deg, transparent 0 35%, #ffdc92 50%, transparent 65% 100%) 0 0 / 300% 100% #0c0d11;
+			animation: working 1.6s linear infinite;
+		}
+		progress:indeterminate::-webkit-progress-bar { background: transparent; }
+		progress:indeterminate::-moz-progress-bar { background: transparent; }
+		@keyframes working { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+		@media (prefers-reduced-motion: reduce) { progress:indeterminate { animation: none; background-position: 50% 0; } }
 		#count { font: .8rem system-ui; font-variant-numeric: tabular-nums; color: #c4ae88; }
 		button {
 			min-height: 48px; padding: .6em 2em; border: 1px solid #cca461; border-radius: 4px;
@@ -86,6 +94,7 @@
 		const bar = document.getElementById('bar');
 		const count = document.getElementById('count');
 		const retry = document.getElementById('retry');
+		const BUILDING = 'Please wait, building graphics…';
 		let state = 'loading';
 		let timer;
 
@@ -101,11 +110,11 @@
 			retry.focus();
 		}
 
-		function keepAlive() {
+		function keepAlive(ms = 90000) {
 			clearTimeout(timer);
 			timer = setTimeout(() => {
 				if (state === 'loading') stop('Loading stalled. Check your connection and try again.');
-			}, 90000);
+			}, ms);
 		}
 
 		// Resize policy None: Godot reads the backing store and scales input from the CSS rect.
@@ -123,9 +132,18 @@
 		function progress(loaded, total) {
 			// Godot reports progress on animation frames, including one that can follow startGame().
 			if (state !== 'loading') return;
+			// The last percent hands off to WebAssembly and graphics setup, which reports no progress for a while.
+			if (total && loaded >= total * 0.99) {
+				keepAlive(240000);
+				if (message.textContent !== BUILDING) {
+					message.textContent = BUILDING;
+					bar.removeAttribute('value');
+					count.textContent = 'Almost there. The first load can take a minute or two.';
+				}
+				return;
+			}
 			keepAlive();
-			const phase = total && loaded >= total ? 'Opening the gates…' : 'Loading the dungeon…';
-			if (message.textContent !== phase) message.textContent = phase;
+			if (message.textContent !== 'Loading the dungeon…') message.textContent = 'Loading the dungeon…';
 			if (total) {
 				bar.max = total;
 				bar.value = loaded;
